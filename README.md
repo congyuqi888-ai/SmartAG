@@ -1,8 +1,8 @@
-# SmartAG 智慧农业管理系统（后端）
+# SmartAG 智慧农业管理系统（后端 + 前端）
 
-课程实训项目 · 智慧农业管理系统的后端服务，基于 **Spring Boot 3.5 + Java 21** 的多模块 Maven 工程。提供用户认证、大棚与作物生长阶段、传感器数据、告警、农事任务、溯源查询，以及一个支持 OpenAI 兼容接口的流式 AI 助手。
+课程实训项目 · 智慧农业管理系统，包含 **Spring Boot 3.5 + Java 21** 多模块后端与 **Vue 3 + Vite** 前端。后端提供用户认证、大棚与作物生长阶段、传感器数据、告警、农事任务、溯源查询，以及一个支持 OpenAI 兼容接口的流式 AI 助手；前端提供登录、大棚看板、传感器曲线、农事管理、溯源与 AI 助手等页面。
 
-> 前端（Vue 3 + Vite）与传感器模拟器（Python）由课程方提供，未包含在本仓库；本仓库仅包含后端模块与建表脚本。
+> 前端页面与业务代码基于课程方提供的版本，已按联调需要做适配（见文末「开发说明与分工」）；传感器模拟器（Python）由课程方提供，未包含在本仓库。
 
 ## 技术栈
 
@@ -14,6 +14,7 @@
 | 鉴权 | JWT（jjwt 0.12.6）+ BCrypt 密码加密 + 自定义 `JwtAuthenticationFilter` |
 | 中间件 | Redis（Spring Data Redis，JSON 序列化缓存模板）、RabbitMQ（传感器数据异步消费） |
 | AI 助手 | OpenAI 兼容 `/chat/completions` 接口，Spring `SseEmitter` 服务端推送 |
+| 前端 | Vue 3.5、Vite 7、Element Plus 2.11、ECharts 6、Axios、vue-router 4、marked |
 | 工具 | Lombok |
 
 ## 模块结构
@@ -25,6 +26,8 @@ SmartAG
 │                     #   Spring Security 配置、JWT 工具与过滤器、BCrypt 工具
 ├── SmartAG-server    # 启动类、Controller / Service / Mapper、MQ 消费者、
 │                     #   定时告警任务、配置类、application.yml
+├── smartag-frontend  # Vue 3 + Vite 前端：views（登录/看板/AI 助手/农事/溯源/用户管理）
+│                     #   components、utils/authFetch.js、vite.config.js（开发代理）
 └── sql               # 扩展建表脚本（幂等）
     ├── smartag_extend.sql   # 作物/生长阶段/批次/阈值/农事操作 等 5 张表 + 演示数据
     └── smartag_ai.sql       # AI 会话与消息 2 张表
@@ -70,8 +73,18 @@ java -jar SmartAG-server/target/SmartAG-server-0.0.1-SNAPSHOT.jar --server.port=
 
 默认端口 8080；启动后可用 `POST /api/user/login` 取 JWT 调其余接口。上传的图片落盘到启动目录下的 `uploads/`，由 `WebMvcConfig` 映射为 `/uploads/**` 静态访问（运行期目录，已 gitignore）。
 
+### 前端
+
+```bash
+cd smartag-frontend
+npm install
+npm run dev      # http://localhost:5173
+```
+
+开发服务器在 `vite.config.js` 中把 `/api/**`、`/uploads/**` 代理到 `http://127.0.0.1:8080`（其中 `/api/sensor`、`/api/alert`、`/api/greenhouse` 去掉 `/api` 前缀再转发）。演示账号：管理员 `admin / 123456`，普通用户 `zhangsan / 123456`（用户等级不同，可见菜单/权限不同）。
+
 ## 开发说明与分工
 
-- 本项目为课程实训项目。**前端与传感器模拟器由课程方提供**，本人负责后端部分。
+- 本项目为课程实训项目。**前端页面与业务代码基于课程方提供的版本**；为与后端联调，对 `vite.config.js`（开发代理）、`src/utils/authFetch.js`（携带 JWT）、`src/views/Login.vue`、`src/components/FarmingOperationCard.vue` 做了适配修改。**后端模块由本人负责**；传感器模拟器由课程方提供，未包含在本仓库。
 - 基础登录鉴权（JWT + Spring Security 过滤器链）与用户模块按课程实训手册实现；其后根据前端所需的数据契约，补齐了大棚、农事、溯源、上传、用户管理以及 AI 助手（SSE 流式）等接口，并逐个联调验证。
 - 开发过程中使用了 AI 编程工具辅助生成与排查代码；提交的代码均经过本人阅读、修改与接口联调验证，AI 输出不直接采信。
