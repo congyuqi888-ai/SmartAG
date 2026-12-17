@@ -1,0 +1,60 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/greenhouse_management?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    # 密码通过环境变量 MYSQL_PASSWORD 注入，不写入仓库
+    password: ${MYSQL_PASSWORD:}
+
+  # 本次实训新增：Redis 缓存（docker compose 里的 redis 容器）
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 5000ms
+
+  # 本次实训新增：RabbitMQ 消息队列（docker compose 里的 rabbitmq 容器）
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: admin
+    password: ${RABBITMQ_PASSWORD:}
+    virtual-host: /
+    listener:
+      simple:
+        # 每次只从队列取 1 条，处理完（ack）再取下一条。
+        # 默认 prefetch=250 会一次性把消息全抽走，队列的「准备」列永远是 0，
+        # 看不到消息在队列里排队的过程；改成 1 才能演示 Ready → Unacked → 归零。
+        prefetch: 1
+        concurrency: 1
+
+  # 整合新增：农事现场照片上传。Spring 默认单文件上限只有 1MB，
+  # 前端校验允许 2MB，这里放宽到 10MB，否则上传会 500
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true   # 数据库下划线自动转 Java 驼峰
+
+jwt:
+  # 签名密钥通过环境变量 JWT_SECRET 注入；未设置时用下方演示值（仅本地运行）
+  secret: ${JWT_SECRET:SmartAG-Demo-Secret-Key-2026-Must-Be-At-Least-256-Bits}
+  expiration: 7200   # 令牌有效期（秒）
+
+# 整合新增：上传文件落盘目录（相对启动目录），由 WebMvcConfig 映射为 /uploads/**
+smartag:
+  upload-dir: uploads
+
+  # AI 助手：api-key 留空时走「本地知识库 + 实时传感器数据」回答，
+  # 填上任意 OpenAI 兼容服务的 Key 后自动切换成真实大模型流式问答
+  ai:
+    api-key: ""
+    base-url: https://api.deepseek.com
+    model: deepseek-chat
